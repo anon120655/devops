@@ -237,7 +237,6 @@ jobs:
           echo "|------|-------|" >> $GITHUB_STEP_SUMMARY
           echo "| **Status** | ${{ job.status == 'success' && '✅ Success' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| **Trigger** | ${{ github.event_name }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Skipped** | ${{ needs.check.outputs.skip == 'true' && '⏭️ ใช่ (ไม่มี commit ใหม่)' || '❌ ไม่' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| **WAR** | ${{ inputs.war-filename }} |" >> $GITHUB_STEP_SUMMARY
           echo "| **Tomcat** | ${{ inputs.tomcat-webapps-path }} |" >> $GITHUB_STEP_SUMMARY
           echo "| **Java** | ${{ inputs.java-version }} |" >> $GITHUB_STEP_SUMMARY
