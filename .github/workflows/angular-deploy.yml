@@ -153,7 +153,7 @@ jobs:
           ssh-keyscan -p ${{ secrets.SSH_PORT || 22 }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
 
       # ─────────────────────────────────────────────────────────────
-      # 4. Backup current deployment (ไฟล์ root + assets → ib_backup/YYYYMMDD)
+      # 4. Backup current deployment (ไฟล์ root + assets → ib_backup/YYYYMMDD_HHMMSS)
       # ─────────────────────────────────────────────────────────────
       - name: Backup current deployment
         env:
@@ -166,17 +166,43 @@ jobs:
               -p ${{ secrets.SSH_PORT || 22 }} \
               -l "${{ secrets.SSH_USERNAME }}" ${{ secrets.SSH_HOST }} "
             set -e
-            BACKUP_DIR=\"${DEPLOY_PATH}/ib_backup/\$(date +%Y%m%d)\"
-            mkdir -p \"\$BACKUP_DIR\"
-            echo \"📂 Backup target: \$BACKUP_DIR\"
+            BACKUP_DIR=\"${DEPLOY_PATH}/ib_backup/\$(date +%Y%m%d_%H%M%S)\"
 
-            # copy ไฟล์เดี่ยวๆ ใน root (ไม่รวม folder)
-            find \"${DEPLOY_PATH}\" -maxdepth 1 -type f -exec cp {} \"\$BACKUP_DIR/\" \;
+            HAS_FILES=\$(find \"${DEPLOY_PATH}\" -maxdepth 1 -type f 2>/dev/null | head -1)
+            if [ -n \"\$HAS_FILES\" ] || [ -d \"${DEPLOY_PATH}/assets\" ]; then
+              mkdir -p \"\$BACKUP_DIR\"
+              echo \"📂 Backup target: \$BACKUP_DIR\"
 
-            # copy folder assets
-            [ -d \"${DEPLOY_PATH}/assets\" ] && cp -r \"${DEPLOY_PATH}/assets\" \"\$BACKUP_DIR/\"
+              # copy ไฟล์เดี่ยวๆ ใน root (ไม่รวม folder)
+              find \"${DEPLOY_PATH}\" -maxdepth 1 -type f -exec cp {} \"\$BACKUP_DIR/\" \;
 
-            echo \"✅ Backup completed → \$BACKUP_DIR\"
+              # copy folder assets
+              [ -d \"${DEPLOY_PATH}/assets\" ] && cp -r \"${DEPLOY_PATH}/assets\" \"\$BACKUP_DIR/\"
+
+              echo \"✅ Backup completed → \$BACKUP_DIR\"
+            else
+              echo \"⚠️ No existing deployment files found, skipping backup\"
+            fi
+
+            # ตรวจสอบและเก็บเฉพาะ 3 Folder ล่าสุดใน ib_backup
+            BACKUP_BASE=\"${DEPLOY_PATH}/ib_backup\"
+            if [ -d \"\$BACKUP_BASE\" ]; then
+              DIRS=\$(find \"\$BACKUP_BASE\" -mindepth 1 -maxdepth 1 -type d | sort -r)
+              COUNT=\$(echo \"\$DIRS\" | grep -c . || true)
+              echo \"📊 Total backup folders: \$COUNT\"
+
+              if [ \"\$COUNT\" -gt 3 ]; then
+                echo \"\$DIRS\" | tail -n +4 | while read -r DIR_TO_REMOVE; do
+                  if [ -n \"\$DIR_TO_REMOVE\" ]; then
+                    echo \"🗑️ Removing: \$DIR_TO_REMOVE\"
+                    rm -rf \"\$DIR_TO_REMOVE\"
+                  fi
+                done
+                echo \"✅ Cleanup completed. Kept 3 latest.\"
+              else
+                echo \"✅ Within limit (\$COUNT <= 3).\"
+              fi
+            fi
           "
 
       # ─────────────────────────────────────────────────────────────

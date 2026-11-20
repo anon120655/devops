@@ -130,7 +130,7 @@ jobs:
           ssh-keyscan -p ${{ secrets.SSH_PORT || 22 }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
 
       # ─────────────────────────────────────────────────────────────
-      # 3. Backup current deployment (thaihealth-eform-backend.war → ib_backup/YYYYMMDD)
+      # 3. Backup current deployment (thaihealth-eform-backend.war → ib_backup/YYYYMMDD_HHMMSS)
       # ─────────────────────────────────────────────────────────────
       - name: Backup current deployment
         env:
@@ -144,14 +144,35 @@ jobs:
               -p ${{ secrets.SSH_PORT || 22 }} \
               -l "${{ secrets.SSH_USERNAME }}" ${{ secrets.SSH_HOST }} "
             set -e
-            BACKUP_DIR=\"${STAGING_PATH}/ib_backup/\$(date +%Y%m%d)\"
-            mkdir -p \"\$BACKUP_DIR\"
-            echo \"📂 Backup target: \$BACKUP_DIR\"
+            BACKUP_DIR=\"${STAGING_PATH}/ib_backup/\$(date +%Y%m%d_%H%M%S)\"
 
-            # copy เฉพาะไฟล์ WAR ที่ระบุ
-            [ -f \"${STAGING_PATH}/${WAR_FILENAME}\" ] && cp \"${STAGING_PATH}/${WAR_FILENAME}\" \"\$BACKUP_DIR/\" || echo \"⚠️ WAR file not found, skipping backup\"
+            if [ -f \"${STAGING_PATH}/${WAR_FILENAME}\" ]; then
+              mkdir -p \"\$BACKUP_DIR\"
+              cp \"${STAGING_PATH}/${WAR_FILENAME}\" \"\$BACKUP_DIR/\"
+              echo \"✅ Backup completed → \$BACKUP_DIR\"
+            else
+              echo \"⚠️ WAR file not found, skipping backup\"
+            fi
 
-            echo \"✅ Backup completed → \$BACKUP_DIR\"
+            # ตรวจสอบและเก็บเฉพาะ 3 Folder ล่าสุดใน ib_backup
+            BACKUP_BASE=\"${STAGING_PATH}/ib_backup\"
+            if [ -d \"\$BACKUP_BASE\" ]; then
+              DIRS=\$(find \"\$BACKUP_BASE\" -mindepth 1 -maxdepth 1 -type d | sort -r)
+              COUNT=\$(echo \"\$DIRS\" | grep -c . || true)
+              echo \"📊 Total backup folders: \$COUNT\"
+
+              if [ \"\$COUNT\" -gt 3 ]; then
+                echo \"\$DIRS\" | tail -n +4 | while read -r DIR_TO_REMOVE; do
+                  if [ -n \"\$DIR_TO_REMOVE\" ]; then
+                    echo \"🗑️ Removing: \$DIR_TO_REMOVE\"
+                    rm -rf \"\$DIR_TO_REMOVE\"
+                  fi
+                done
+                echo \"✅ Cleanup completed. Kept 3 latest.\"
+              else
+                echo \"✅ Within limit (\$COUNT <= 3).\"
+              fi
+            fi
           "
 
       # ─────────────────────────────────────────────────────────────
