@@ -197,13 +197,13 @@ jobs:
         run: |
           ROLE=backend
           if [ "$PROJECT_KIND" = "frontend" ]; then ROLE=frontend; fi
-          echo "💾 Backing up remote: $DEPLOY_PATH → $BACKUP_BASE/$ROLE/\$(date +%Y%m%d) (on server)"
+          echo "💾 Backing up remote: $DEPLOY_PATH → $BACKUP_BASE/$ROLE/\$(date +%Y%m%d_%H%M%S) (on server)"
           {
             echo "export DEPLOY_PATH=$(printf '%q' "$DEPLOY_PATH")"
             echo "export BACKUP_BASE=$(printf '%q' "$BACKUP_BASE")"
             echo "export ROLE=$(printf '%q' "$ROLE")"
             echo 'if [ -d "$DEPLOY_PATH" ] && [ "$(ls -A "$DEPLOY_PATH" 2>/dev/null)" ]; then'
-            echo '  BACKUP_DIR="$BACKUP_BASE/$ROLE/$(date +%Y%m%d)"'
+            echo '  BACKUP_DIR="$BACKUP_BASE/$ROLE/$(date +%Y%m%d_%H%M%S)"'
             echo '  mkdir -p "$BACKUP_DIR"'
             echo '  if [ "$ROLE" = "frontend" ]; then'
             echo '    rsync -a --no-perms --no-owner --no-group --omit-dir-times --exclude="wwwroot/files/" --exclude="wwwroot/image/" --exclude="wwwroot/appkeys/" "$DEPLOY_PATH/" "$BACKUP_DIR/"'
@@ -213,6 +213,23 @@ jobs:
             echo '  echo "✅ Backup → $BACKUP_DIR"'
             echo 'else'
             echo '  echo "⚠️ Nothing to backup (empty or missing)"'
+            echo 'fi'
+            echo 'TARGET_BASE="$BACKUP_BASE/$ROLE"'
+            echo 'if [ -d "$TARGET_BASE" ]; then'
+            echo '  DIRS=$(find "$TARGET_BASE" -mindepth 1 -maxdepth 1 -type d | sort -r)'
+            echo '  COUNT=$(echo "$DIRS" | grep -c . || true)'
+            echo '  echo "📊 Total backup folders: $COUNT"'
+            echo '  if [ "$COUNT" -gt 3 ]; then'
+            echo '    echo "$DIRS" | tail -n +4 | while read -r DIR_TO_REMOVE; do'
+            echo '      if [ -n "$DIR_TO_REMOVE" ]; then'
+            echo '        echo "🗑️ Removing: $DIR_TO_REMOVE"'
+            echo '        rm -rf "$DIR_TO_REMOVE"'
+            echo '      fi'
+            echo '    done'
+            echo '    echo "✅ Cleanup completed. Kept 3 latest."'
+            echo '  else'
+            echo '    echo "✅ Within limit ($COUNT <= 3)."'
+            echo '  fi'
             echo 'fi'
           } | ssh -i ~/.ssh/deploy_key \
               -o StrictHostKeyChecking=no \
