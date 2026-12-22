@@ -27,6 +27,10 @@ on:
         description: 'Script to run before build (e.g., npm run prebuild.uat)'
         type: string
         default: ''
+      build-script:
+        description: 'Custom build script (e.g., npm run build.uat). If empty, runs npx ng build --configuration=<angular-build-configuration>'
+        type: string
+        default: ''
       dist-subfolder:
         description: 'Subfolder name inside dist/ (ปกติจะเป็นชื่อ project ใน angular.json)'
         type: string
@@ -137,9 +141,16 @@ jobs:
       - name: Build Angular
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+          TZ: Asia/Bangkok
+          BUILD_SCRIPT: ${{ inputs.build-script }}
         run: |
-          echo "🏗️ Building Angular (${{ inputs.angular-build-configuration }})..."
-          npx ng build --configuration=${{ inputs.angular-build-configuration }}
+          if [ -n "$BUILD_SCRIPT" ]; then
+            echo "🏗️ Building Angular with custom script: $BUILD_SCRIPT"
+            bash -c "$BUILD_SCRIPT"
+          else
+            echo "🏗️ Building Angular (${{ inputs.angular-build-configuration }})..."
+            npx ng build --configuration=${{ inputs.angular-build-configuration }}
+          fi
           echo "✅ Build completed"
 
       # ─────────────────────────────────────────────────────────────

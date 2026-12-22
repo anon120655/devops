@@ -15,6 +15,14 @@ on:
         description: 'Angular build configuration (e.g., production, uat)'
         type: string
         default: 'production'
+      prebuild-script:
+        description: 'Script to run before build (e.g., npm run prebuild)'
+        type: string
+        default: ''
+      build-script:
+        description: 'Custom build script (e.g., npm run build.prod). If empty, runs npx ng build --configuration=<angular-build-configuration>'
+        type: string
+        default: ''
       runs-on:
         description: 'Runner to use'
         type: string
@@ -59,14 +67,33 @@ jobs:
           echo "✅ Lint check done"
 
       # ─────────────────────────────────────────────────────────────
-      # 2. Build Check - ตรวจว่า build ได้
+      # 2. Prebuild (optional) - เช่น ปรับวันที่
+      # ─────────────────────────────────────────────────────────────
+      - name: Run prebuild script
+        if: inputs.prebuild-script != ''
+        env:
+          TZ: Asia/Bangkok
+        run: |
+          echo "🔧 Running prebuild: ${{ inputs.prebuild-script }}"
+          ${{ inputs.prebuild-script }}
+          echo "✅ Prebuild done"
+
+      # ─────────────────────────────────────────────────────────────
+      # 3. Build Check - ตรวจว่า build ได้
       # ─────────────────────────────────────────────────────────────
       - name: Build Angular
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+          TZ: Asia/Bangkok
+          BUILD_SCRIPT: ${{ inputs.build-script }}
         run: |
-          echo "🏗️ Building Angular (${{ inputs.angular-build-configuration }})..."
-          npx ng build --configuration=${{ inputs.angular-build-configuration }}
+          if [ -n "$BUILD_SCRIPT" ]; then
+            echo "🏗️ Building Angular with custom script: $BUILD_SCRIPT"
+            bash -c "$BUILD_SCRIPT"
+          else
+            echo "🏗️ Building Angular (${{ inputs.angular-build-configuration }})..."
+            npx ng build --configuration=${{ inputs.angular-build-configuration }}
+          fi
           echo "✅ Build passed"
 
       # ─────────────────────────────────────────────────────────────
