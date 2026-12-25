@@ -14,7 +14,7 @@ on:
       java-distribution:
         description: 'Java distribution (temurin, corretto, zulu, etc.)'
         type: string
-        default: 'temurin'
+        default: 'corretto'
 
       maven-profile:
         description: 'Maven profile (e.g., prod, uat, dev)'
